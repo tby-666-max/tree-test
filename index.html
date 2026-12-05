@@ -1235,27 +1235,63 @@ window.addEventListener('keydown', (e) => {
                 if(!camStream?.active || videoElement?.paused){if(!await startCamera())return}
                 if(!handLandmarker){
                 setCamState('loading-model');
-                let expired=false, timer;
-                const loadDetector=async()=>{
+                const downloads=new AbortController();
+                let timer, expired=false, binaryUrl, stage='加载识别组件';
+                const report=text=>setCamState('loading-model',text);
+                const heartbeat=()=>{clearTimeout(timer);timer=setTimeout(()=>{
+                    expired=true;downloads.abort();rejectTimeout(new Error(stage+'长时间无响应，请重试'));
+                },90000)};
+                let rejectTimeout;
+                const timeout=new Promise((_,reject)=>{rejectTimeout=reject});
+                const load=async()=>{
+                    report(stage);
                     const {FilesetResolver,HandLandmarker}=await import('@mediapipe/tasks-vision');
-                    const wasm=hosted ? new URL(assets+'vendor/vision/wasm',document.baseURI).href : 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
-                    const files=await FilesetResolver.forVisionTasks(wasm);
+                    const root=hosted?new URL(assets+'vendor/vision/wasm',document.baseURI).href:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
+                    const files=await FilesetResolver.forVisionTasks(root);
                     if(expired)return;
-                    const modelAssetPath=hosted ? assets+'hand_landmarker.task' : 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-                    const create=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:1});
+                    const model=hosted?assets+'hand_landmarker.task':'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+                    stage='下载识别资源';
+                    const received={};
+                    async function read(url,label){
+                        const response=await fetch(url,{signal:downloads.signal,cache:'force-cache'});
+                        if(!response.ok)throw new Error(label+' HTTP '+response.status);
+                        if(!response.body)return new Uint8Array(await response.arrayBuffer());
+                        const reader=response.body.getReader(),parts=[];
+                        received[label]=0;
+                        while(true){
+                            const {done,value}=await reader.read();if(done)break;
+                            heartbeat();parts.push(value);received[label]+=value.length;
+                            report(Object.entries(received).map(([name,n])=>name+' '+(n/1048576).toFixed(1)+' MB').join(' · '));
+                        }
+                        return new Uint8Array(await new Blob(parts).arrayBuffer());
+                    }
+                    async function binary(){
+                        if(hosted && typeof DecompressionStream==='function'){
+                            try{
+                                const packed=await read(files.wasmBinaryPath+'.gz','引擎');
+                                if(packed[0]===0 && packed[1]===97)return packed;
+                                return new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+                            }catch(e){if(downloads.signal.aborted)throw e}
+                        }
+                        return read(files.wasmBinaryPath,'引擎');
+                    }
+                    const [engine,modelAssetBuffer]=await Promise.all([binary(),read(model,'模型')]);
+                    if(expired)return;
+                    binaryUrl=URL.createObjectURL(new Blob([engine],{type:'application/wasm'}));
+                    files.wasmBinaryPath=binaryUrl;
+                    stage='正在初始化识别引擎';report(stage);heartbeat();
+                    const create=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetBuffer,delegate},runningMode:'VIDEO',numHands:1});
                     let detector;
-                    try { detector=await create(preferCPU?'CPU':'GPU'); }
-                    catch(error){ if(expired||preferCPU)throw error; detector=await create('CPU'); }
-                    if(expired)detector.close(); else return detector;
+                    try{detector=await create(preferCPU?'CPU':'GPU')}
+                    catch(e){if(expired||preferCPU)throw e;report('正在切换到 CPU');heartbeat();detector=await create('CPU')}
+                    if(expired)detector.close();else return detector;
                 };
-                try {
-                    handLandmarker=await Promise.race([loadDetector(),new Promise((_,reject)=>{
-                        timer=setTimeout(()=>{expired=true;reject(new Error('手势组件加载超时'));},60000);
-                    })]);
-                } finally {clearTimeout(timer)}
+                heartbeat();
+                try{handLandmarker=await Promise.race([load(),timeout])}
+                finally{expired=true;clearTimeout(timer);downloads.abort();if(binaryUrl)URL.revokeObjectURL(binaryUrl)}
                 }
                 setCamState('live');cancelAnimationFrame(inferenceFrame);lvt=-1;predictWebcam();
-            } catch(e){setCamState('model-error','模型或运行库未加载，点重试');console.warn(e)}
+            } catch(e){setCamState('model-error',(e.message||'加载失败')+' · 点重试');console.warn(e)}
             finally{startingHands=false}
         }
 
