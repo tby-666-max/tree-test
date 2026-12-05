@@ -180,9 +180,18 @@
             #webcam-wrapper { width: 78px; height: 58px; }
             #title-container { top: 4%; }
         }
-    </style><script type="importmap">
-        { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm" } }
-    </script><style>#winter-stage{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}body.tree-mode:not(.custom-greeting) #title-container{visibility:hidden}body.tree-mode #loader{display:none}.winter-replay{margin:4px 0}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Great+Vibes&family=Monoton&family=Abril+Fatface&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
+    </style><script>
+const hosted = location.protocol !== 'file:';
+const assets = './';
+const imports = { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm" } }.imports;
+if (hosted) Object.assign(imports, {
+ 'three':assets+'vendor/three/build/three.module.js',
+ 'three/addons/':assets+'vendor/three/examples/jsm/',
+ '@mediapipe/tasks-vision':assets+'vendor/vision/vision_bundle.mjs'
+});
+const mapScript=document.createElement('script');
+mapScript.type='importmap'; mapScript.textContent=JSON.stringify({imports}); document.currentScript.after(mapScript);
+</script><style>#winter-stage{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}body.tree-mode:not(.custom-greeting) #title-container{visibility:hidden}body.tree-mode #loader{display:none}.winter-replay{margin:4px 0}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Great+Vibes&family=Monoton&family=Abril+Fatface&family=Ma+Shan+Zheng&display=swap" media="print" onload="this.media='all'">
 <style>
 @media(max-width:760px),(hover:none) and (pointer:coarse){
  body:not(.settings-open) #left-sidebar, body:not(.settings-open) .bottom-left-panel {display:none!important}
@@ -451,7 +460,7 @@ function animateAurora(t){
  curtains.forEach((texture,b)=>{
    for(let x=0;x<880;x+=2){
      const u=x/880,phase=b*.73;
-     const fold=Math.sin(u*10.8+t*.082+phase+.53*Math.sin(u*8-t*.063));
+     const fold=Math.sin(u*10.8+t*.106+phase+.53*Math.sin(u*8-t*.080));
      const edge=68+b*25+49*fold+14*Math.sin(u*21-t*.09+phase);
      const lift=85+40*Math.sin(u*9+t*.071+phase);
      const filaments=.72+.15*Math.cos(x*.27+3*fold)+.09*Math.sin(x*.63-t*.27);
@@ -519,14 +528,14 @@ function starlight(t,s){
     if(star.r>1.9){ctx.globalAlpha*=.6;ctx.fillRect(x-r,y+r*.36,r*3,r*.28);ctx.fillRect(x+r*.36,y-r,r*.28,r*3)}
   }
   ctx.globalAlpha=1;
-  const period=10.7,index=Math.floor((t+.24)/period),age=(t+.24)%period;
-  if(age<1.25){
-    const x=w*(.42+.45*(.5+.5*Math.sin(index*19.1)))-age*w*.24,y=h*(.08+.1*(index%3))+age*h*.22;
-    const length=Math.min(1,age*5),dx=w*.15*length,dy=h*.1375*length;
+  const period=4.6,index=Math.floor((t+.24)/period),age=(t+.24)%period;
+  if(age<1.65){
+    const x=w*(.16+.96*((index*.618034+.66)%1))-age*w*.24,y=h*(.025+.56*((index*.414214+.14)%1))+age*h*.22;
+    const length=Math.min(1,age*5),dx=w*.24*length,dy=h*.22*length;
     const glow=ctx.createLinearGradient(x,y,x+dx,y-dy);
     glow.addColorStop(0,'#f5f3ff');glow.addColorStop(.32,'#cfc6ff99');glow.addColorStop(1,'#c1bfff00');
-    ctx.save();ctx.globalAlpha=Math.sin(Math.PI*age/1.25);ctx.strokeStyle=glow;ctx.lineWidth=Math.max(1.6,3.4*s);
-    ctx.shadowBlur=12;ctx.shadowColor='#d6d0ff';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y-dy);ctx.stroke();ctx.beginPath();ctx.fillStyle="#f5f4ff";ctx.arc(x,y,Math.max(1.6,3*s),0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.save();ctx.globalAlpha=Math.sin(Math.PI*age/1.65);ctx.strokeStyle=glow;ctx.lineWidth=Math.max(1.6,4.3*s);
+    ctx.shadowBlur=12;ctx.shadowColor='#d6d0ff';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y-dy);ctx.stroke();ctx.beginPath();ctx.fillStyle="#f5f4ff";ctx.arc(x,y,Math.max(2.2,4*s),0,Math.PI*2);ctx.fill();ctx.restore();
   }
 }
 function night(t,s){
@@ -749,7 +758,7 @@ window.winterScene={accentTiles,get photoEntrance(){
 };
 window.startWinterOpening=()=>play(reducedMotion.matches);
 })();</script><div id="loader"><div class="spinner"></div><div class="loader-text">SYSTEM INITIALIZING</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div> 
-                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><button class="elegant-btn winter-replay" onclick="window.setMode?.('TREE');winterScene.replay()">↻ 重播开场</button><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div></div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div></div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">📷 隐藏画面</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
+                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#fceea7" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="1500" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><span class="control-label">雪花数量</span><input type="range" min="0" max="3000" step="100" value="1500" id="slider-snow-count" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">雪花大小</span><input type="range" min="0.05" max="0.3" step="0.01" value="0.12" id="slider-snow-size" onchange="updateSnowSettings()"></div><div class="control-row"><span class="control-label">下落速度</span><input type="range" min="1.0" max="8.0" step="0.5" value="3.5" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><button class="elegant-btn winter-replay" onclick="window.setMode?.('TREE');winterScene.replay()">↻ 重播开场</button><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div></div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div></div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()" aria-controls="webcam-wrapper" aria-expanded="false">📷 显示画面</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="camera-hidden" inert><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
@@ -795,7 +804,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             interaction: { rotationSpeed: 1.4, grabRadius: 0.25 }
         };
 
-        const STATE = { mode: 'TREE', focusTarget: null, focusType: 0, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, uiVisible: true, cameraVisible: true };
+        const STATE = { mode: 'TREE', focusTarget: null, focusType: 0, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, uiVisible: true, cameraVisible: false };
         let manualRotateState = { x: 0, y: 0 };
         const FONT_STYLES = { 'style1': { font: "'Ma Shan Zheng', cursive", spacing: "4px", shadow: "2px 2px 8px rgba(180,50,50,0.8)", transform: "none" }, 'style2': { font: "'Cinzel', serif", spacing: "6px", shadow: "0 0 20px rgba(255,215,0,0.5)", transform: "none" }, 'style3': { font: "'Great Vibes', cursive", spacing: "1px", shadow: "0 0 15px rgba(255,200,255,0.7)", transform: "none" }, 'style4': { font: "'Monoton', cursive", spacing: "1px", shadow: "0 0 10px #fff", transform: "none" }, 'style5': { font: "'Abril Fatface', cursive", spacing: "0px", shadow: "0 5px 15px rgba(0,0,0,0.8)", transform: "none" } };
 
@@ -841,7 +850,16 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
         window.toggleUI=()=> { STATE.uiVisible=!STATE.uiVisible; document.getElementById('left-sidebar').classList.toggle('panel-hidden', !STATE.uiVisible); document.querySelector('.bottom-left-panel').classList.toggle('panel-hidden', !STATE.uiVisible); };
-        window.toggleCameraDisplay=()=> { if(CAM_STATE!=='live'){STATE.cameraVisible=true;document.getElementById('webcam-wrapper').classList.remove('camera-hidden');initMediaPipe();return} STATE.cameraVisible=!STATE.cameraVisible; document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible); };
+        window.toggleCameraDisplay=()=>{
+            const visible=STATE.cameraVisible=!STATE.cameraVisible;
+            const panel=document.getElementById('webcam-wrapper');
+            panel.classList.toggle('camera-hidden',!visible);
+            panel.inert=!visible;
+            const button=document.getElementById('toggle-cam-btn');
+            button.textContent=visible?'📷 隐藏画面':'📷 显示画面';
+            button.setAttribute('aria-expanded',String(visible));
+            if(visible && CAM_STATE!=='live')initMediaPipe();
+        };
         window.toggleFullScreen=()=> { if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen(); };
         function loadTextConfig() { const s=JSON.parse(localStorage.getItem('v16_text_config')); if(s){ document.getElementById('input-line1').value=s.line1||""; document.getElementById('input-line2').value=s.line2||""; document.getElementById('font-select').value=s.fontKey||"style1"; document.getElementById('slider-fontsize').value=s.size||100; document.getElementById('color-picker').value=s.color||"#fceea7"; applyTextConfig(s.fontKey,s.line1,s.line2,s.size,s.color); } else { document.getElementById('input-line1').value="Merry"; document.getElementById('input-line2').value="Christmas"; applyTextConfig("style1","Merry","Christmas",100,"#fceea7"); } }
         window.updateTextConfig=()=> { const k=document.getElementById('font-select').value, l1=document.getElementById('input-line1').value, l2=document.getElementById('input-line2').value, s=document.getElementById('slider-fontsize').value, c=document.getElementById('color-picker').value; localStorage.setItem('v16_text_config',JSON.stringify({fontKey:k,line1:l1,line2:l2,size:s,color:c})); applyTextConfig(k,l1,l2,s,c); };
@@ -880,7 +898,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             if(!photos.length)return;
             const photo=photos[(photos.indexOf(lastPhoto)+1)%photos.length];
             lastPhoto=photo;
-            if(STATE.mode!=='TREE')setMode('TREE');
+            if(STATE.mode!=='SCATTER')setMode('SCATTER');
             closePhotoCard();
             const source=photo.texture.image;
             card=document.createElement('button');card.type='button';card.setAttribute('aria-label','收起照片');
@@ -1042,35 +1060,53 @@ window.addEventListener('keydown', (e) => {
                 halo.addColorStop(0,'#ffffff');halo.addColorStop(.1,'rgba('+rgb+',1)');halo.addColorStop(.28,'rgba('+rgb+',.54)');halo.addColorStop(1,'rgba('+rgb+',0)');
                 p.fillStyle=halo;p.fillRect(-32,-32,64,64);
             }else{
-                p.strokeStyle=kind==='star'?'#f7d89c':'#c5f1ff';p.lineWidth=2.8;p.shadowColor=p.strokeStyle;p.shadowBlur=4;
+                const colour={star:'#f7d89c',moon:'#ffe4a4',flower:'#ffafe8',spark:'#a8fff1'}[kind];
+                p.shadowColor=colour;p.shadowBlur=7;p.fillStyle=colour;p.strokeStyle=colour;p.lineWidth=2.8;
                 p.beginPath();
-                if(kind==='star'){for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,r=k%2?10:24;p.lineTo(r*Math.cos(a),r*Math.sin(a))}}
-                else{p.moveTo(0,-24);p.lineTo(13,-6);p.lineTo(0,24);p.lineTo(-13,-6)}
-                p.closePath();p.stroke();if(kind==='prism'){p.moveTo(0,-24);p.lineTo(0,24);p.stroke()}
-                p.beginPath();p.arc(0,-27,3,0,Math.PI*2);p.stroke();
+                if(kind==='moon'){
+                    p.arc(0,0,19,-Math.PI/2,Math.PI/2);
+                    p.bezierCurveTo(-24,14,-24,-14,0,-19);
+                    p.moveTo(6,-16);p.arc(6,0,16,-Math.PI/2,Math.PI*1.5);
+                    p.fill('evenodd');
+                }else if(kind==='flower'){
+                    for(let n=0;n<5;n++){p.rotate(Math.PI*2/5);p.beginPath();p.ellipse(0,-10,5,10,0,0,Math.PI*2);p.fill()}
+                    p.fillStyle='#fff8ec';p.beginPath();p.arc(0,0,4,0,Math.PI*2);p.fill();
+                }else{
+                    const tips=kind==='spark'?4:5;
+                    for(let k=0;k<tips*2;k++){const angle=k*Math.PI/tips-Math.PI/2,r=k%2?(tips===4?5:10):24;p.lineTo(r*Math.cos(angle),r*Math.sin(angle))}
+                    p.closePath();if(tips===4)p.fill();else p.stroke();
+                }
             }
             return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(tile),transparent:true,depthWrite:false,toneMapped:false});
         }
-        const accentMaterials=Object.values(winterScene.accentTiles).map(tile=>{
-            const map=new THREE.CanvasTexture(tile);map.colorSpace=THREE.SRGBColorSpace;
+        const accentMaterials=Object.entries(winterScene.accentTiles).map(([kind,tile])=>{
+            const glow=document.createElement('canvas');glow.width=tile.width;glow.height=tile.height;
+            const brush=glow.getContext('2d');
+            brush.shadowColor={bow:'#ff537d',candy:'#ffd153',blueBulb:'#56c8ff'}[kind];
+            brush.shadowBlur=12;brush.drawImage(tile,0,0);
+            brush.shadowBlur=5;brush.globalCompositeOperation='screen';brush.globalAlpha=.72;
+            brush.drawImage(tile,0,0);
+            const map=new THREE.CanvasTexture(glow);map.colorSpace=THREE.SRGBColorSpace;
             return new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,toneMapped:false});
         });
-        const ornaments=[bellMaterial,...['star','prism','warm','ice'].map(scatterCharm),...accentMaterials];
+        const ornaments=[bellMaterial,...['star','moon','warm','ice'].map(scatterCharm),...accentMaterials,...['flower','spark'].map(scatterCharm)];
         let gatheringSince=-Infinity;
         function createParticles(){
-            for(let i=0;i<Math.ceil(CONFIG.particles.count*.25);i++){
+            for(let i=0;i<Math.ceil(CONFIG.particles.count*.29);i++){
                 const mesh=newCrystal();
                 mesh.scale.setScalar(.46+Math.random()*.5);
                 const p=new Particle(mesh,'FROST');
+                if(i%6===0)p.posScatter.multiplyScalar(.32+.42*Math.random());
                 const u=1-Math.sqrt(Math.random()),a=Math.random()*Math.PI*2;
                 const radius=CONFIG.particles.treeRadius*(1-u)*(Math.pow(Math.random(),.73)*.87);
                 p.posTree.set(radius*Math.cos(a),(u-.5)*CONFIG.particles.treeHeight,radius*Math.sin(a));
                 p.treeAngle=-a+(Math.random()-.5)*1.85; p.treeTilt=.15+Math.random()*.95;p.heightFraction=u;mesh.rotation.y=-a;mesh.position.copy(p.posTree);
                 mainGroup.add(mesh);particleSystem.push(p);
             }
-            for(let j=0;j<77;j++){
+            for(let j=0;j<138;j++){
                 const ornament=new THREE.Sprite(ornaments[j%ornaments.length]);ornament.scale.setScalar(.54+.42*Math.random());
-                const p=new Particle(ornament,[3,4,7].includes(j%ornaments.length)?'LAMP':'CHARM');ornament.position.copy(p.posTree);
+                const p=new Particle(ornament,[2,3,4,7,8,9].includes(j%ornaments.length)?'LAMP':'CHARM');if(j%3===0)p.posScatter.multiplyScalar(.27+.42*Math.random());
+                ornament.position.copy(p.posTree);
                 mainGroup.add(ornament);particleSystem.push(p);
             }
             mainGroup.add(photoMeshGroup);
@@ -1199,11 +1235,24 @@ window.addEventListener('keydown', (e) => {
                 if(!camStream?.active || videoElement?.paused){if(!await startCamera())return}
                 if(!handLandmarker){
                 setCamState('loading-model');
-                const {FilesetResolver,HandLandmarker}=await import('@mediapipe/tasks-vision');
-                const v = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
-                const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
-                try { handLandmarker = await HandLandmarker.createFromOptions(v, opts(preferCPU?"CPU":"GPU")); }
-                catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
+                let expired=false, timer;
+                const loadDetector=async()=>{
+                    const {FilesetResolver,HandLandmarker}=await import('@mediapipe/tasks-vision');
+                    const wasm=hosted ? new URL(assets+'vendor/vision/wasm',document.baseURI).href : 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
+                    const files=await FilesetResolver.forVisionTasks(wasm);
+                    if(expired)return;
+                    const modelAssetPath=hosted ? assets+'hand_landmarker.task' : 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+                    const create=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:1});
+                    let detector;
+                    try { detector=await create(preferCPU?'CPU':'GPU'); }
+                    catch(error){ if(expired||preferCPU)throw error; detector=await create('CPU'); }
+                    if(expired)detector.close(); else return detector;
+                };
+                try {
+                    handLandmarker=await Promise.race([loadDetector(),new Promise((_,reject)=>{
+                        timer=setTimeout(()=>{expired=true;reject(new Error('手势组件加载超时'));},60000);
+                    })]);
+                } finally {clearTimeout(timer)}
                 }
                 setCamState('live');cancelAnimationFrame(inferenceFrame);lvt=-1;predictWebcam();
             } catch(e){setCamState('model-error','模型或运行库未加载，点重试');console.warn(e)}
