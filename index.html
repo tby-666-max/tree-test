@@ -626,7 +626,7 @@ window.startWinterOpening=()=>play(reducedMotion.matches);
         import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
         import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
         import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; 
-        import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+
 
         // Clean Database Name
 const DB_NAME = "GrandTreeDB_v17_Clean"; 
@@ -686,7 +686,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
         window.toggleUI=()=> { STATE.uiVisible=!STATE.uiVisible; document.getElementById('left-sidebar').classList.toggle('panel-hidden', !STATE.uiVisible); document.querySelector('.bottom-left-panel').classList.toggle('panel-hidden', !STATE.uiVisible); };
-        window.toggleCameraDisplay=()=> { STATE.cameraVisible=!STATE.cameraVisible; document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible); };
+        window.toggleCameraDisplay=()=> { if(CAM_STATE!=='live'){STATE.cameraVisible=true;document.getElementById('webcam-wrapper').classList.remove('camera-hidden');initMediaPipe();return} STATE.cameraVisible=!STATE.cameraVisible; document.getElementById('webcam-wrapper').classList.toggle('camera-hidden', !STATE.cameraVisible); };
         window.toggleFullScreen=()=> { if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen(); };
         function loadTextConfig() { const s=JSON.parse(localStorage.getItem('v16_text_config')); if(s){ document.getElementById('input-line1').value=s.line1||""; document.getElementById('input-line2').value=s.line2||""; document.getElementById('font-select').value=s.fontKey||"style1"; document.getElementById('slider-fontsize').value=s.size||100; document.getElementById('color-picker').value=s.color||"#fceea7"; applyTextConfig(s.fontKey,s.line1,s.line2,s.size,s.color); } else { document.getElementById('input-line1').value="Merry"; document.getElementById('input-line2').value="Christmas"; applyTextConfig("style1","Merry","Christmas",100,"#fceea7"); } }
         window.updateTextConfig=()=> { const k=document.getElementById('font-select').value, l1=document.getElementById('input-line1').value, l2=document.getElementById('input-line2').value, s=document.getElementById('slider-fontsize').value, c=document.getElementById('color-picker').value; localStorage.setItem('v16_text_config',JSON.stringify({fontKey:k,line1:l1,line2:l2,size:s,color:c})); applyTextConfig(k,l1,l2,s,c); };
@@ -927,6 +927,8 @@ window.addEventListener('keydown', (e) => {
         function camHint() {
             switch (CAM_STATE) {
                 case 'live': return STATE.hand.detected ? ' · 手势识别中' : ' · 等待手势（20-30cm）';
+                case 'loading-model': return ' · 正在加载手势模型…';
+                case 'model-error': return ' · 手势识别不可用，请重试';
                 case 'requesting': return ' · 摄像头连接中…';
                 case 'denied': return ' · 摄像头权限被拒：点『重试』';
                 case 'busy': return ' · 摄像头被其他页面占用：关掉后用『重试』';
@@ -947,12 +949,12 @@ window.addEventListener('keydown', (e) => {
                 dot.style.background = c;
                 dot.style.boxShadow = '0 0 6px ' + c;
             }
-            const names = { idle: '摄像头未启动', requesting: '摄像头连接中…', live: '摄像头已连接', denied: '权限被拒',
+            const names = { idle: '摄像头未启动', 'loading-model':'正在加载手势模型', 'model-error':'手势识别失败', requesting: '摄像头连接中…', live: '摄像头已连接', denied: '权限被拒',
                             busy: '被其他页面占用', 'no-device': '未找到摄像头', ended: '摄像头已断开', error: '摄像头异常' };
             const msg = document.getElementById('cam-msg');
             if (msg) msg.innerText = detail ? ((names[state] || state) + '：' + detail) : (names[state] || state);
             const btn = document.getElementById('cam-retry');
-            if (btn) btn.classList.toggle('show', state !== 'live' && state !== 'requesting');
+            if (btn) btn.classList.toggle('show', state !== 'live' && state !== 'requesting' && state !== 'loading-model');
             refreshHint();
         }
 
@@ -970,11 +972,11 @@ window.addEventListener('keydown', (e) => {
                 camStream = stream;
                 videoElement = document.getElementById('webcam-video');
                 videoElement.srcObject = stream;
-                await videoElement.play().catch(() => {});
+                videoElement.muted=true;videoElement.playsInline=true;await videoElement.play();
                 renderWebcamPreview();
                 const track = stream.getVideoTracks()[0];
                 if (track) track.addEventListener('ended', () => setCamState('ended'));
-                setCamState('live');
+                setCamState(handLandmarker?'live':'loading-model');
                 return true;
             } catch (e) {
                 const n = (e && e.name) || '';
@@ -982,7 +984,7 @@ window.addEventListener('keydown', (e) => {
                     setCamState('denied', '在地址栏摄像头图标里允许');
                 } else if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
                     setCamState('busy', '关掉其他占用摄像头的标签页');
-                    setTimeout(() => { if (CAM_STATE === 'busy') startCamera(); }, 4000);
+                    setTimeout(() => { if (CAM_STATE === 'busy') initMediaPipe(); }, 4000);
                 } else if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
                     setCamState('no-device');
                 } else {
@@ -995,28 +997,55 @@ window.addEventListener('keydown', (e) => {
             }
         }
 
+        let startingHands=false, inferenceFrame=0, previewFrame=0, preferCPU=false;
         async function initMediaPipe() {
-            await startCamera();
+            if(startingHands)return;
+            startingHands=true;
             try {
+                if(!camStream?.active || videoElement?.paused){if(!await startCamera())return}
+                if(!handLandmarker){
+                setCamState('loading-model');
+                const {FilesetResolver,HandLandmarker}=await import('@mediapipe/tasks-vision');
                 const v = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
-                const opts = (delegate) => ({ baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
-                try { handLandmarker = await HandLandmarker.createFromOptions(v, opts("GPU")); }
+                const opts = (delegate) => ({ baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate: delegate }, runningMode: "VIDEO", numHands: 1 });
+                try { handLandmarker = await HandLandmarker.createFromOptions(v, opts(preferCPU?"CPU":"GPU")); }
                 catch (errGPU) { console.warn('GPU delegate failed, retry CPU', errGPU); handLandmarker = await HandLandmarker.createFromOptions(v, opts("CPU")); }
-                predictWebcam();
-            } catch (e) { console.warn('hand model failed', e); }
+                }
+                setCamState('live');cancelAnimationFrame(inferenceFrame);lvt=-1;predictWebcam();
+            } catch(e){setCamState('model-error','模型或运行库未加载，点重试');console.warn(e)}
+            finally{startingHands=false}
         }
 
         (function bindCamRetry() {
             const b = document.getElementById('cam-retry');
-            if (b) b.addEventListener('click', () => { if (handLandmarker) startCamera(); else initMediaPipe(); });
+            if (b) b.addEventListener('click', initMediaPipe);
         })();
 
         window.addEventListener('pagehide', () => {
             if (camStream) camStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
         });
-        function renderWebcamPreview(){const c=document.getElementById('webcam-canvas'),x=c.getContext('2d',{willReadFrequently:true});function d(){if(videoElement.readyState>=2)x.drawImage(videoElement,0,0,c.width,c.height);requestAnimationFrame(d)}d()}
-        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?70:33)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);}}}requestAnimationFrame(predictWebcam);}
-        function processGestures(r){if(r.landmarks&&r.landmarks.length>0){STATE.hand.detected=true;const lm=r.landmarks[0];STATE.hand.x=(lm[9].x-0.5)*2;STATE.hand.y=(lm[9].y-0.5)*2;const thumb=lm[4],index=lm[8],wrist=lm[0],middle=lm[12];const pd=Math.hypot(thumb.x-index.x,thumb.y-index.y);const od=Math.hypot(middle.x-wrist.x,middle.y-wrist.y);if(STATE.mode==='FOCUS'){if(pd>0.1)setMode('SCATTER');return;}if(pd<0.05&&STATE.mode!=='FOCUS')triggerPhotoGrab();else if(od>0.4)setMode('SCATTER');else if(od<0.2)setMode('TREE');}else STATE.hand.detected=false;}
+        function renderWebcamPreview(){cancelAnimationFrame(previewFrame);const c=document.getElementById('webcam-canvas'),x=c.getContext('2d',{willReadFrequently:true});function d(){if(videoElement.readyState>=2)x.drawImage(videoElement,0,0,c.width,c.height);previewFrame=requestAnimationFrame(d)}d()}
+        let lvt=-1,lastDetect=0;async function predictWebcam(){if(videoElement&&handLandmarker&&videoElement.readyState>=2&&videoElement.currentTime!==lvt){const now=performance.now();if(now-lastDetect>=(IS_MOBILE?70:33)){lastDetect=now;lvt=videoElement.currentTime;try{const r=handLandmarker.detectForVideo(videoElement,now);processGestures(r);refreshHint();document.getElementById('cam-status').classList.toggle('active',r.landmarks.length>0);}catch(e){console.warn(e);STATE.hand.detected=false;preferCPU=true;handLandmarker.close();handLandmarker=null;setCamState('model-error','推理中断，点重试');return;}}}inferenceFrame=requestAnimationFrame(predictWebcam);}
+        let candidate='',candidateFrames=0;
+        function classifyHand(lm,aspect){
+            function dist(a,b){return Math.hypot((lm[a].x-lm[b].x)*aspect,lm[a].y-lm[b].y)}
+            const palm=Math.max(.001,dist(0,9),dist(5,17));
+            const fingers=[[8,6],[12,10],[16,14],[20,18]].filter(([tip,joint])=>dist(tip,0)>dist(joint,0)+.13*palm).length;
+            if(fingers<=1 && dist(12,0)<1.35*palm)return 'TREE';
+            if(dist(4,8)<.32*palm)return 'FOCUS';
+            return fingers>=3?'SCATTER':'';
+        }
+        function processGestures(r){
+            const lm=r.landmarks?.[0];STATE.hand.detected=!!lm;
+            if(!lm){candidate='';candidateFrames=0;document.getElementById('cam-msg').textContent='请将整只手放入画面';return}
+            STATE.hand.x=(lm[9].x-.5)*2;STATE.hand.y=(lm[9].y-.5)*2;
+            const action=classifyHand(lm,videoElement.videoWidth/(videoElement.videoHeight||1));
+            candidateFrames=action===candidate?candidateFrames+1:1;candidate=action;
+            if(action && action!==STATE.mode && candidateFrames>=3){
+                if(action==='FOCUS')triggerPhotoGrab();else setMode(action);
+            }
+            document.getElementById('cam-msg').textContent=({TREE:'握拳 · 聚合',SCATTER:'张掌 · 散开',FOCUS:'捏合 · 抓照片'})[action]||'已检测到手';
+        }
 
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});
