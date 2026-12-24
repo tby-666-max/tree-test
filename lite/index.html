@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>圣诞快乐 · 轻量版</title>
+<link rel="preload" as="image" href="./christmas.webp" fetchpriority="low">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:black;color:#fff;overflow:hidden;font:14px system-ui,sans-serif}
@@ -24,14 +25,24 @@ nav{position:fixed;z-index:4;bottom:calc(12px + env(safe-area-inset-bottom));lef
 #bar{width:min(96vw,420px);gap:4px}
 #bar button{padding:0 3px;flex:1}
 #bar button:disabled{opacity:.55}
+#entry.waiting span{animation:breathe 1s ease-in-out infinite alternate}
+@keyframes breathe{to{opacity:.55;box-shadow:0 0 34px #91cbff66}}
 </style></head><body>
 <canvas id="winter-stage" aria-label="旋转圣诞树"></canvas>
 <button id="entry"><span>进入圣诞树</span></button>
+<audio id="song" preload="none" loop src="../winter.mp3"></audio>
+<script>
+  // Accept a tap even while the rest of the document is still streaming.
+  document.getElementById('entry').onclick=function(){
+    this.classList.add('waiting');
+    this.firstElementChild.textContent='正在点亮圣诞树…';
+    document.getElementById('song').play().catch(()=>{});
+  };
+</script>
 <nav id="bar"><button id="again">重播</button><button id="mode">散开</button><button id="photos">看照片</button><button id="add" disabled>加照片</button><input hidden id="files" type="file" accept="image/*" multiple><button id="music">音乐</button></nav>
 <div id="viewer" role="dialog" aria-label="圣诞相册" hidden>
 <img id="large" alt=""><button id="close" aria-label="关闭">×</button>
 <nav><button id="prev">上一张</button><span id="counter"></span><button id="next">下一张</button></nav></div>
-<audio id="song" preload="none" loop src="../winter.mp3"></audio>
 <script>
 (()=>{
 const byId=id=>document.getElementById(id);
@@ -721,7 +732,16 @@ let current=-1, pending=false, entered=false;
 function showPhoto(index){
   if(!album.length){pending=true;return}
   current=(index+album.length)%album.length;
-  byId('large').src=album[current].data;
+  const selected=album[current];
+  const large=byId('large');
+  large.src=selected.data;
+  if(!selected.id && selected.data===coverPath){
+    loadOriginal().then(data=>{
+      if(!data)return;
+      selected.data=data;
+      if(!viewer.hidden && album[current]===selected)large.src=data;
+    });
+  }
   byId('large').alt=album[current].name;
   byId('prev').hidden=byId('next').hidden=album.length===1;
   byId('counter').textContent=(current+1)+' / '+album.length;
@@ -784,27 +804,47 @@ function sortAlbum(){
   current=album.indexOf(selected);
   hits.length=0;
 }
-function loadAlbum(){
-  const script=document.createElement('script');
-  script.src='../album.js?v=christmas-one';
-  script.onerror=()=>{
-    byId('photos').textContent='重试相册';
-    byId('photos').onclick=loadAlbum;
-  };
-  byId('photos').textContent='加载中';
-  byId('photos').onclick=()=>{pending=true};
-  script.onload=async()=>{
-    await preparePhoto(window.treeAlbum[0]);
-    byId('photos').textContent='看照片';
-    byId('photos').onclick=()=>showPhoto(current+1);
-    if(pending)showPhoto(0);
-    const saved=await localPhotos().catch(()=>[]);
-    for(const record of saved)await preparePhoto(record).catch(()=>{});
-    sortAlbum();
-    if(!viewer.hidden)showPhoto(current);
-    byId('add').disabled=false;
-  };
-  document.head.append(script);
+const coverPath='./christmas.webp';
+let original;
+function loadOriginal(){
+  if(!original){
+    original=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='../album.js?v=christmas-one';
+      script.onload=()=>resolve(window.treeAlbum?.[0]?.data);
+      script.onerror=()=>{original=null;resolve(null)};
+      document.head.append(script);
+    });
+  }
+  return original;
+}
+async function loadCover(){
+  try{
+    await preparePhoto({name:'01.jpg',data:coverPath});
+  }catch{
+    const data=await loadOriginal();
+    if(data)await preparePhoto({name:'01.jpg',data});
+  }
+}
+async function loadAlbum(retry=false){
+  const photos=byId('photos');
+  photos.textContent='加载中';
+  photos.onclick=()=>{pending=true};
+  const cover=loadCover().catch(()=>{});
+  const saved=retry?[]:await localPhotos().catch(()=>[]);
+  for(const record of saved)await preparePhoto(record).catch(()=>{});
+  byId('add').disabled=false;
+  await cover;
+  sortAlbum();
+  if(!album.length){
+    photos.textContent='重试相册';
+    photos.onclick=()=>loadAlbum(true);
+    return;
+  }
+  photos.textContent='看照片';
+  photos.onclick=()=>showPhoto(current+1);
+  if(pending){pending=false;showPhoto(0)}
+  else if(!viewer.hidden)showPhoto(current);
 }
 byId('add').onclick=()=>byId('files').click();
 byId('files').onchange=async event=>{
@@ -820,7 +860,11 @@ byId('files').onchange=async event=>{
   sortAlbum();
   byId('add').disabled=false;
   if(!viewer.hidden)showPhoto(current);
-  if(files.length>failed)setTree(false);
+  if(files.length>failed){
+    byId('photos').textContent='看照片';
+    byId('photos').onclick=()=>showPhoto(current+1);
+    setTree(false);
+  }
   if(failed||temporary)alert((failed?failed+' 张照片无法读取。':'')+(temporary?'存储空间不足或不可用，部分照片仅本次可见。':''));
 };
 
@@ -965,12 +1009,18 @@ document.addEventListener('keydown',e=>{
 });
 song.onplay=song.onpause=()=>byId('music').setAttribute('aria-pressed',String(!song.paused));
 byId('music').onclick=()=>song.paused?song.play().catch(()=>{}):song.pause();
-byId('entry').onclick=()=>{
+const entry=byId('entry');
+function enter(){
   entered=true;
   byId('entry').remove();
   play(reducedMotion.matches);
   loadAlbum();
-  song.play().catch(()=>{});
-};
+  if(!entry.classList.contains('waiting'))song.play().catch(()=>{});
+  if(location.protocol!=='file:' && 'serviceWorker' in navigator){
+    setTimeout(()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}),2500);
+  }
+}
+entry.onclick=enter;
+if(entry.classList.contains('waiting'))enter();
 
 })();</script></body></html>
