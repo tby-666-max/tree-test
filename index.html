@@ -180,7 +180,7 @@
             #webcam-wrapper { width: 78px; height: 58px; }
             #title-container { top: 4%; }
         }
-    </style><script src="./album.js?v=christmas-one"></script><script>
+    </style><script>
 const hosted = location.protocol !== 'file:';
 const assets = './';
 const imports = { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/", "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm" } }.imports;
@@ -894,7 +894,7 @@ window.startWinterOpening=()=>play(reducedMotion.matches);
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
             <button class="mbtn" id="mb-cam"><b>📷</b><span>镜头</span></button>
             <button class="mbtn" id="mb-settings"><b>⚙</b><span>设置</span></button>
-        </div><audio id="winter-bgm" autoplay preload="auto" loop src="./winter.mp3"></audio>
+        </div><audio id="winter-bgm" preload="none" loop src="./winter.mp3"></audio>
 <script>
 (()=>{
  const audio=document.getElementById('winter-bgm');
@@ -903,7 +903,21 @@ window.startWinterOpening=()=>play(reducedMotion.matches);
  entry.textContent='进入圣诞树';entry.type='button';
  entry.style.cssText='position:fixed;inset:0;margin:auto;width:12em;height:3.6em;z-index:2147483647;color:#edf6ff;background:#172841;border:1px solid #93abc6;border-radius:2em;font-size:17px;cursor:pointer;box-shadow:0 0 0 150vmax #061020f2';
  let entered=false;
- function enter(){if(entered)return;entered=true;entry.remove();window.startWinterOpening()}
+ function enter(){
+   if(entered)return;
+   entered=true;
+   entry.remove();
+   window.startWinterOpening();
+   setTimeout(()=>{
+     if(document.body.classList.contains('controls-ready'))return;
+     const fallback=document.createElement('a');
+     fallback.href='./lite/';
+     fallback.textContent='切换到轻量版';
+     fallback.style.cssText='position:fixed;bottom:8%;left:50%;transform:translateX(-50%);padding:12px 20px;color:white;background:#18253b;border-radius:25px;z-index:110';
+     document.body.append(fallback);
+     window.addEventListener('tree-ready',()=>fallback.remove(),{once:true});
+   },6500);
+ }
  function requestEntry(){if(entered)return;document.body.appendChild(entry);entry.focus()}
  requestEntry();
  entry.onclick=()=>{audio.play().catch(()=>{});enter()};
@@ -912,13 +926,10 @@ window.startWinterOpening=()=>play(reducedMotion.matches);
  window.toggleMusicPlay=()=>{if(audio.paused)audio.play().catch(()=>{});else audio.pause()};
  window.replayMusic=()=>{audio.currentTime=0;audio.play().catch(()=>{})};
  window.updateVolume=v=>{audio.volume=v/100};
- audio.play().then(enter).catch(requestEntry);
+
 })();
 </script>
 <script type="module">import * as THREE from 'three';
-        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
         import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; 
 
 
@@ -942,13 +953,21 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function initDB() { if(EXPORTED_DATA) return Promise.resolve(null); return new Promise(r=>{const q=indexedDB.open(DB_NAME,1);q.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos',{keyPath:"id"});if(!d.objectStoreNames.contains('music'))d.createObjectStore('music',{keyPath:"id"})};q.onsuccess=e=>{db=e.target.result;r(db)};q.onerror=()=>r(null)});}
         function savePhotoToDB(b,name){if(!db)return null;const t=db.transaction('photos',"readwrite");const i=Date.now()+Math.random().toString();t.objectStore('photos').add({id:i,data:b,name});return i;}
         function loadPhotosFromDB(){if(EXPORTED_DATA) return Promise.resolve(EXPORTED_DATA.photos || []); if(!db)return Promise.resolve([]); return new Promise(r=>{db.transaction('photos',"readonly").objectStore('photos').getAll().onsuccess=e=>r(e.target.result)});}
-        function deletePhotoFromDB(i){if(db)db.transaction('photos',"readwrite").objectStore('photos').delete(i);}
+        function deletePhotoFromDB(id){
+            return new Promise((resolve,reject)=>{
+                if(!db){resolve();return}
+                const tx=db.transaction('photos','readwrite');
+                tx.objectStore('photos').delete(id);
+                tx.oncomplete=resolve;
+                tx.onabort=()=>reject(tx.error);
+            });
+        }
         function clearPhotosDB(){if(db)db.transaction('photos',"readwrite").objectStore('photos').clear();}
         function saveMusicToDB(b){if(!db)return;const t=db.transaction('music',"readwrite");t.objectStore('music').put({id:'bgm',data:b});}
         function loadMusicFromDB(){if(EXPORTED_DATA && EXPORTED_DATA.music) return Promise.resolve(dataURLtoBlob(EXPORTED_DATA.music)); if(!db)return Promise.resolve(null);return new Promise(r=>{db.transaction('music',"readonly").objectStore('music').get('bgm').onsuccess=e=>r(e.target.result?e.target.result.data:null)});}
         function dataURLtoBlob(dataurl) { var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
 
-        let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, bgmAudio=document.getElementById('winter-bgm');
+        let scene, camera, renderer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, bgmAudio=document.getElementById('winter-bgm');
 
         async function init() {
             if (EXPORTED_DATA) {
@@ -957,8 +976,12 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 setTimeout(() => applyTextConfig(EXPORTED_DATA.text.fontKey, EXPORTED_DATA.text.line1, EXPORTED_DATA.text.line2, EXPORTED_DATA.text.size, EXPORTED_DATA.text.color), 100);
             }
 
-            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createDefaultPhotos(); setupPostProcessing(); setupEvents(); animate();
+            initThree(); setupEnvironment(); setupLights(); createTextures(); createParticles(); createDust(); createSnow(); createDefaultPhotos(); setupEvents(); animate();
             
+            initDraggableTitle();
+            setMode('TREE');
+            document.body.classList.add('controls-ready');
+            window.dispatchEvent(new Event('tree-ready'));
             const loader = document.getElementById('loader');
             if(loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 500); }
 
@@ -972,10 +995,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 if(EXPORTED_DATA?.music){const music=await loadMusicFromDB();bgmAudio.src=URL.createObjectURL(music);bgmAudio.play().catch(()=>{});}
             } catch(e){console.warn(e);}
             
-            initMediaPipe(); 
-            initDraggableTitle();
-            
-            setMode('TREE');
+
         }
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
@@ -1063,6 +1083,17 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 button.onclick=e=>{e.stopPropagation();openPhotoCard(photos[(index+step+photos.length)%photos.length])};
                 if(step<0)nav.prepend(button);else nav.append(button);
             }
+            if(!String(photo.photoId).startsWith('album/')){
+                const remove=document.createElement('button');
+                remove.className='elegant-btn';
+                remove.textContent='删除照片';
+                remove.style.cssText='position:absolute;top:12%;left:50%;transform:translateX(-50%);min-height:44px;padding:0 18px';
+                remove.onclick=e=>{
+                    e.stopPropagation();
+                    window.confirmDelete(photo.photoId);
+                };
+                backdrop.append(remove);
+            }
             backdrop.append(card,nav);document.body.append(backdrop);
             const openedCard=card;
             backdrop.onclick=()=>{
@@ -1092,7 +1123,7 @@ window.setupEvents = function() {
                 camera.aspect = window.innerWidth/window.innerHeight; 
                 camera.updateProjectionMatrix(); 
                 renderer.setSize(window.innerWidth, window.innerHeight); 
-                composer.setSize(window.innerWidth, window.innerHeight); 
+
             });
             
             document.getElementById('file-input').addEventListener('change', (e) => {
@@ -1144,10 +1175,9 @@ window.addEventListener('keydown', (e) => {
             });
         }
 
-        function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); camera.position.set(0,2,CONFIG.camera.z); renderer=new THREE.WebGLRenderer({antialias:!IS_MOBILE,alpha:true,powerPreference:"high-performance"}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,2)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
+        function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); camera.position.set(0,2,CONFIG.camera.z); renderer=new THREE.WebGLRenderer({antialias:!IS_MOBILE,alpha:true,powerPreference:"high-performance"}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_MOBILE?1.35:2)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
         function setupEnvironment() { const p=new THREE.PMREMGenerator(renderer); scene.environment=p.fromScene(new RoomEnvironment(),0.04).texture; }
         function setupLights() { scene.add(new THREE.AmbientLight(0xffffff,0.6)); const i=new THREE.PointLight(0xc9e8ff,2,20); i.position.set(0,5,0); mainGroup.add(i); const s1=new THREE.SpotLight(0xebf7ff,1200); s1.position.set(30,40,40); s1.angle=0.5; s1.penumbra=0.5; scene.add(s1); const s2=new THREE.SpotLight(0x6688ff,600); s2.position.set(-30,20,-30); scene.add(s2); const f=new THREE.DirectionalLight(0xe5f0ff,0.8); f.position.set(0,0,50); scene.add(f); }
-        function setupPostProcessing() { const r=new RenderPass(scene,camera); const b=new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),1.5,0.4,0.85); b.threshold=0.86; b.strength=IS_MOBILE?0.42:0.55; b.radius=IS_MOBILE?0.32:0.4; composer=new EffectComposer(renderer); composer.addPass(r); composer.addPass(b); }
         function createTextures() { const c=document.createElement('canvas'); c.width=128; c.height=128; const x=c.getContext('2d'); x.fillStyle='#ffffff'; x.fillRect(0,0,128,128); x.fillStyle='#880000'; x.beginPath(); for(let i=-128;i<256;i+=32){x.moveTo(i,0);x.lineTo(i+32,128);x.lineTo(i+16,128);x.lineTo(i-16,0);} x.fill(); caneTexture=new THREE.CanvasTexture(c); caneTexture.wrapS=caneTexture.wrapT=THREE.RepeatWrapping; caneTexture.repeat.set(3,3); }
 
 
@@ -1322,12 +1352,16 @@ window.addEventListener('keydown', (e) => {
         }
         function createDust(){for(let i=0;i<Math.ceil(CONFIG.particles.dustCount*.09);i++){const ms=newCrystal();ms.scale.setScalar(.18+Math.random()*.42);mainGroup.add(ms);particleSystem.push(new Particle(ms,'DUST',true));}}
         function createDefaultPhotos(){
-            for(const photo of window.treeAlbum) createPhotoTexture(photo.data,'album/'+photo.name,photo.name);
+            createPhotoTexture('./lite/christmas.webp','album/01.jpg','01.jpg');
         }
+        const pendingPhotos=new Map();
         function createPhotoTexture(b,id,name=String(id)){
             const img=new Image();
             img.decoding='async';
+            pendingPhotos.set(id,img);
             img.onload=()=>{
+                if(pendingPhotos.get(id)!==img)return;
+                pendingPhotos.delete(id);
                 try{
                     // 统一在 sRGB 画布里重采样：把 P3 / 带 ICC 的图、超大图、非 RGB 的图都规整成 sRGB 像素，
                     // 再交给 WebGL，避免不同来源图片出现偏色 / 过饱和 / 发灰。
@@ -1353,7 +1387,14 @@ window.addEventListener('keydown', (e) => {
                     const t=new THREE.Texture(img); t.colorSpace=THREE.SRGBColorSpace; t.needsUpdate=true; addPhotoToScene(t,id,img,name);
                 }
             };
-            img.onerror=()=>console.warn('photo decode failed',id);
+            img.onerror=()=>{
+                pendingPhotos.delete(id);
+                if(b!=='./lite/christmas.webp')return;
+                const script=document.createElement('script');
+                script.src='./album.js?v=christmas-one';
+                script.onload=()=>createPhotoTexture(window.treeAlbum[0].data,id,name);
+                document.head.append(script);
+            };
             img.src=b;
         }
         function addPhotoToScene(t,id,imgObj,name){
@@ -1538,8 +1579,23 @@ window.addEventListener('keydown', (e) => {
         }
 
         window.setupEvents=()=>{
-            window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);composer.setSize(window.innerWidth,window.innerHeight)});
-            document.getElementById('file-input').addEventListener('change',e=>{Array.from(e.target.files).forEach(f=>{const r=new FileReader();r.onload=ev=>{const i=new Image();i.src=ev.target.result;i.onload=()=>{const id=savePhotoToDB(ev.target.result,f.name);createPhotoTexture(ev.target.result,id,f.name)}};r.readAsDataURL(f)})});
+            window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+            document.getElementById('file-input').addEventListener('change',event=>{
+                const files=Array.from(event.target.files);
+                event.target.value='';
+                for(const file of files){
+                    const reader=new FileReader();
+                    reader.onload=()=>{
+                        const image=new Image();
+                        image.onload=()=>{
+                            const id=savePhotoToDB(reader.result,file.name)??Date.now()+Math.random().toString();
+                            createPhotoTexture(reader.result,id,file.name);
+                        };
+                        image.src=reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
             document.getElementById('music-input').addEventListener('change',e=>{const f=e.target.files[0];if(f){saveMusicToDB(f);bgmAudio.src=URL.createObjectURL(f);bgmAudio.play().catch(console.error)}});
             
             // 键盘交互
@@ -1564,9 +1620,22 @@ window.addEventListener('keydown', (e) => {
                 if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) manualRotateState = { x: 0, y: 0 };
             });
         }
-        window.openDeleteManager=async()=>{document.getElementById('delete-manager').classList.remove('hidden');const g=document.getElementById('photo-grid');g.innerHTML='';const ps=await loadPhotosFromDB();if(!ps||ps.length===0)g.innerHTML='<div style="color:#888;">暂无照片</div>';else ps.forEach(p=>{const d=document.createElement('div');d.className='photo-item';const i=document.createElement('img');i.className='photo-thumb';i.src=p.data;const b=document.createElement('div');b.className='delete-x';b.innerText='X';b.onclick=e=>{e.stopPropagation();confirmDelete(p.id,d)};d.appendChild(i);d.appendChild(b);g.appendChild(d)})}
-        window.confirmDelete=(id,el)=>{deletePhotoFromDB(id);el.remove();const p=particleSystem.find(pa=>pa.photoId===id);if(p){photoMeshGroup.remove(p.mesh);particleSystem.splice(particleSystem.indexOf(p),1)}}
-        window.clearAllPhotos=()=>{if(confirm("确定要清空所有照片吗？")){clearPhotosDB();const localPhotos=particleSystem.filter(p=>p.type==='PHOTO'&&!String(p.photoId).startsWith('album/'));localPhotos.forEach(p=>photoMeshGroup.remove(p.mesh));particleSystem=particleSystem.filter(p=>!localPhotos.includes(p));window.openDeleteManager()}}
+        window.openDeleteManager=async()=>{document.getElementById('delete-manager').classList.remove('hidden');const g=document.getElementById('photo-grid');g.innerHTML='';const ps=await loadPhotosFromDB();if(!ps||ps.length===0)g.innerHTML='<div style="color:#888;">暂无本机上传的照片</div>';else ps.forEach(p=>{const d=document.createElement('div');d.className='photo-item';const i=document.createElement('img');i.className='photo-thumb';i.src=p.data;const b=document.createElement('div');b.className='delete-x';b.innerText='X';b.onclick=e=>{e.stopPropagation();confirmDelete(p.id,d)};d.appendChild(i);d.appendChild(b);g.appendChild(d)})}
+        window.confirmDelete=async(id,el)=>{
+            if(String(id).startsWith('album/')||!confirm('从此浏览器删除这张照片？'))return;
+            try{await deletePhotoFromDB(id)}
+            catch{alert('删除失败，请稍后重试。');return}
+            pendingPhotos.delete(id);
+            el?.remove();
+            const photo=particleSystem.find(p=>p.type==='PHOTO'&&p.photoId===id);
+            if(!photo)return;
+            if(lastPhoto===photo){closePhotoCard();lastPhoto=null}
+            photoMeshGroup.remove(photo.mesh);
+            particleSystem.splice(particleSystem.indexOf(photo),1);
+            photo.mesh.children.forEach(part=>{part.geometry.dispose();part.material.dispose()});
+            photo.texture.dispose();
+        };
+        window.clearAllPhotos=()=>{if(confirm("确定要清空本机上传的照片吗？")){clearPhotosDB();for(const id of pendingPhotos.keys())if(!String(id).startsWith('album/'))pendingPhotos.delete(id);const localPhotos=particleSystem.filter(p=>p.type==='PHOTO'&&!String(p.photoId).startsWith('album/'));localPhotos.forEach(p=>photoMeshGroup.remove(p.mesh));particleSystem=particleSystem.filter(p=>!localPhotos.includes(p));window.openDeleteManager()}}
         window.closeDeleteManager=()=>{document.getElementById('delete-manager').classList.add('hidden')}
 
         function animate() {
@@ -1732,5 +1801,5 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
 
         })();
 
-        init().then(()=>document.body.classList.add("controls-ready"));
+        init().catch(error=>console.error("3D initialization failed",error));
     </script></body></html>
