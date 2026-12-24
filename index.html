@@ -1050,7 +1050,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 filenameOrder.compare(a.photoName,b.photoName)||String(a.photoId).localeCompare(String(b.photoId)));
         }
         window.triggerPhotoGrab=()=>{
-            if(!winterScene.photoEntrance)return;
+            if(STATE.mode!=='SCATTER'&&!winterScene.photoEntrance)return;
             const photos=orderedPhotos();
             if(!photos.length)return;
             const photo=photos[(photos.indexOf(lastPhoto)+1)%photos.length];
@@ -1210,15 +1210,29 @@ window.addEventListener('keydown', (e) => {
                     tg.y+=reach*.74*Math.sin(t*.84+phase*2);
                     tg.z+=reach*.57*Math.cos(t*.72+phase);
                 }
-                if(solo && mode==='SCATTER')tg=driftTarget.set(0,0,0);
+                if(this.type==='PHOTO' && mode==='SCATTER'){
+                    const time=clock.elapsedTime;
+                    const orbit=this.phase+time*.09;
+                    const radius=Math.min(11,camera.aspect*11)*(.75+.18*Math.cos(this.phase));
+                    tg=driftTarget.set(
+                        radius*Math.cos(orbit),
+                        2+7*Math.sin(this.phase*2+time*.18)+.65*Math.sin(time*.85+this.phase),
+                        radius*Math.sin(orbit)
+                    );
+                }
                 const ls=(mode==='FOCUS'&&this.mesh===ft)?8.0:4.0; this.mesh.position.lerp(tg,ls*dt);
-                if(mode==='SCATTER'){this.mesh.rotation.x+=this.spinSpeed.x*dt;this.mesh.rotation.y+=this.spinSpeed.y*dt;this.mesh.rotation.z+=this.spinSpeed.z*dt;}else if(mode==='TREE'){this.mesh.rotation.x=THREE.MathUtils.lerp(this.mesh.rotation.x,0,dt);this.mesh.rotation.z=THREE.MathUtils.lerp(this.mesh.rotation.z,0,dt);if(this.type==='FROST'){this.mesh.rotation.y=this.treeAngle;this.mesh.rotation.z=this.treeTilt;}else this.mesh.rotation.y+=0.5*dt;}
+                if(mode==='SCATTER' && this.type!=='PHOTO'){this.mesh.rotation.x+=this.spinSpeed.x*dt;this.mesh.rotation.y+=this.spinSpeed.y*dt;this.mesh.rotation.z+=this.spinSpeed.z*dt;}else if(mode==='TREE'){this.mesh.rotation.x=THREE.MathUtils.lerp(this.mesh.rotation.x,0,dt);this.mesh.rotation.z=THREE.MathUtils.lerp(this.mesh.rotation.z,0,dt);if(this.type==='FROST'){this.mesh.rotation.y=this.treeAngle;this.mesh.rotation.z=this.treeTilt;}else this.mesh.rotation.y+=0.5*dt;}
                 if(mode==='FOCUS'&&this.mesh===ft){this.mesh.lookAt(camera.position);if(STATE.focusType===1)this.mesh.rotateZ(0.38);if(STATE.focusType===2)this.mesh.rotateZ(-0.15);if(STATE.focusType===3)this.mesh.rotateX(-0.4);}
-                let s=this.baseScale;if(this.isDust){if(mode==='TREE')s=0;}else if(mode==='SCATTER'&&this.type==='PHOTO')s=this.baseScale*2.5;else if(mode==='FOCUS'){if(this.mesh===ft){if(STATE.focusType===2)s=3.5;else if(STATE.focusType===3)s=4.8;else s=3.0;}else s=this.baseScale*0.8;}
+                let s=this.baseScale;if(this.isDust){if(mode==='TREE')s=0;}else if(mode==='FOCUS'){if(this.mesh===ft){if(STATE.focusType===2)s=3.5;else if(STATE.focusType===3)s=4.8;else s=3.0;}else s=this.baseScale*0.8;}
                 if(mode==='SCATTER'&&this.type!=='PHOTO')s*=1.35;
-                if(solo){
+                if(this.type==='PHOTO' && mode==='SCATTER'){
                     this.mesh.lookAt(camera.position);
-                    s=mode==='SCATTER'?Math.min(10,camera.aspect*14):1.35;
+                    this.mesh.rotateZ(.15*Math.sin(clock.elapsedTime*.57+this.phase));
+                    this.mesh.rotateY(.22*Math.cos(clock.elapsedTime*.43+this.phase));
+                    s=Math.min(2.65,camera.aspect*4.6);
+                }else if(solo && mode==='TREE'){
+                    this.mesh.lookAt(camera.position);
+                    s=1.35;
                 }
                 if(this.glint)this.glint.visible=mode==='SCATTER';
                 if(mode==='SCATTER'&&(this.type==='FROST'||this.isDust)){
@@ -1659,7 +1673,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             mainGroup.rotation.y=STATE.rotation.y;mainGroup.rotation.x=STATE.mode==='TREE'?0:STATE.rotation.x;
 
             particleSystem.forEach(p=>p.update(dt,STATE.mode,STATE.focusTarget));
-            const photoOpacity=winterScene.photoEntrance;
+            const photoOpacity=STATE.mode==='SCATTER'?1:winterScene.photoEntrance;
             photoMeshGroup.visible=photoOpacity>0 && (performance.now()-gatheringSince>1050||STATE.mode!=='TREE');
             if(photoMeshGroup.visible){
                 for(const photo of photoMeshGroup.children){
@@ -1752,16 +1766,27 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
             if (surface) {
                 surface.style.touchAction = 'none';
                 const ptrs = new Map();
-                let pinch = 0, tap=null;
+                let pinch = 0, tap=null, tappedPhoto=null;
                 const picker=new THREE.Raycaster();
                 function pickPhoto(e){
-                    if(STATE.mode!=='SCATTER'||!photoMeshGroup.visible||!winterScene.photoEntrance)return null;
+                    if(STATE.mode!=='SCATTER'||!photoMeshGroup.visible)return null;
                     const rect=renderer.domElement.getBoundingClientRect();
                     picker.setFromCamera(new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera);
                     const hit=picker.intersectObjects(photoMeshGroup.children.filter(g=>g.visible),true)[0];
-                    return hit && particleSystem.find(p=>p.type==='PHOTO'&&p.mesh===hit.object.parent);
+                    if(hit)return particleSystem.find(p=>p.type==='PHOTO'&&p.mesh===hit.object.parent);
+                    // Give small, tilted frames a finger-sized target.
+                    let closest=null, distance=24;
+                    for(const photo of particleSystem){
+                        if(photo.type!=='PHOTO'||!photo.mesh.visible)continue;
+                        const point=photo.mesh.getWorldPosition(new THREE.Vector3()).project(camera);
+                        const dx=rect.left+(1+point.x)*rect.width/2-e.clientX;
+                        const dy=rect.top+(1-point.y)*rect.height/2-e.clientY;
+                        const gap=Math.hypot(dx,dy);
+                        if(gap<distance){closest=photo;distance=gap}
+                    }
+                    return closest;
                 }
-                surface.addEventListener('pointerdown', e => { tap=ptrs.size===0 && e.button===0 ? {id:e.pointerId,x:e.clientX,y:e.clientY,photo:pickPhoto(e)} : null; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { surface.setPointerCapture(e.pointerId); } catch (_) {} });
+                surface.addEventListener('pointerdown', e => { tappedPhoto=null;tap=ptrs.size===0 && e.button===0 ? {id:e.pointerId,x:e.clientX,y:e.clientY,photo:pickPhoto(e)} : null; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { surface.setPointerCapture(e.pointerId); } catch (_) {} });
                 surface.addEventListener('pointermove', e => {
                     const p = ptrs.get(e.pointerId); if (!p) return;
                     if(tap && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8)tap=null;
@@ -1778,8 +1803,13 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
                     }
                 }, { passive: true });
                 const release = e => {
-                    if(e.type==='pointerup' && tap?.id===e.pointerId && tap.photo && STATE.mode==='SCATTER' && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8 && particleSystem.includes(tap.photo))openPhotoCard(tap.photo);
+                    if(e.type==='pointerup' && tap?.id===e.pointerId && tap.photo && STATE.mode==='SCATTER' && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8 && particleSystem.includes(tap.photo))tappedPhoto=tap.photo;
                     tap=null;ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+                surface.addEventListener('click',()=>{
+                    const photo=tappedPhoto;
+                    tappedPhoto=null;
+                    if(photo && STATE.mode==='SCATTER')openPhotoCard(photo);
+                });
                 ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => surface.addEventListener(n, release));
             }
 
