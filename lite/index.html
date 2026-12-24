@@ -729,6 +729,7 @@ function showPhoto(index){
   byId('bar').hidden=true;
 }
 function dismiss(){
+  if(!viewer.hidden && !active && album.length===1)setCompact(true);
   viewer.hidden=true;
   byId('bar').hidden=false;
 }
@@ -844,6 +845,11 @@ const dust=Array.from({length:slow?390:760},(_,i)=>({
   color:i%4,kind:i%43===0?'charm':i%13===0?'star':'light'
 }));
 let burstAt=0;
+let compact=false, photoScale=1, lastScaleTime=0;
+function setCompact(value){
+  compact=value;
+  lastScaleTime=performance.now();
+}
 function scatterLights(t){
   const elapsed=(performance.now()-burstAt)/1000;
   const cx=w/2,cy=(h-64)/2;
@@ -882,6 +888,12 @@ function scatterLights(t){
 function drawAlbum(t,s,spread){
   hits.length=0;
   const single=album.length===1;
+  if(spread && single){
+    const now=performance.now();
+    const target=compact ? .26 : 1;
+    photoScale+=(target-photoScale)*(1-Math.exp(-(now-lastScaleTime)/90));
+    lastScaleTime=now;
+  }
   const cols=Math.max(1,Math.min(album.length,Math.round(Math.sqrt(album.length*w/Math.max(1,h-94)))));
   const rows=Math.ceil(album.length/cols);
   const cellW=Math.min(w*.94/cols,180),cellH=Math.min((h-94)/rows,155);
@@ -895,7 +907,7 @@ function drawAlbum(t,s,spread){
       const rowCount=Math.min(cols,album.length-Math.floor(i/cols)*cols);
       x=w/2+(i%cols-(rowCount-1)/2)*cellW;
       y=(h-64)/2+(Math.floor(i/cols)-(rows-1)/2)*cellH+3*Math.sin(t+i);
-      size=single?Math.min(w*.69,(h-94)*.72,460):Math.min(cellW,cellH)*.85;
+      size=single?Math.min(w*.69,(h-94)*.72,460)*photoScale:Math.min(cellW,cellH)*.85;
       size*=.18+.82*(1-(1-clamp((performance.now()-burstAt)/820))**3);
     }else{
       const depth=single?.54:.21+.74*i/Math.max(1,album.length-1);
@@ -908,7 +920,7 @@ function drawAlbum(t,s,spread){
     const scale=size/Math.max(tile.width,tile.height);
     const width=tile.width*scale,height=tile.height*scale;
     ctx.fillStyle='#fff2cf';
-    const border=spread&&single?5:1.5;
+    const border=spread&&single?Math.max(1.5,5*photoScale):1.5;
     ctx.fillRect(x-width/2-border,y-height/2-border,width+2*border,height+2*border);
     ctx.drawImage(tile,x-width/2,y-height/2,width,height);
     hits.push({x,y,width,height,i});
@@ -916,7 +928,11 @@ function drawAlbum(t,s,spread){
   ctx.restore();
 }
 function setTree(tree){
-  if(!tree && active)burstAt=performance.now();
+  if(!tree && active){
+    burstAt=performance.now();
+    photoScale=1;
+    setCompact(false);
+  }
   active=tree;
   front.hidden=!tree;
   hits.length=0;
@@ -928,7 +944,9 @@ canvas.addEventListener('pointerdown',e=>{tap={x:e.clientX,y:e.clientY}});
 canvas.addEventListener('pointerup',e=>{
   if(!tap||Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>8)return;
   const hit=hits.slice().reverse().find(p=>Math.abs(p.x-e.clientX)<Math.max(18,p.width/2)&&Math.abs(p.y-e.clientY)<Math.max(18,p.height/2));
-  if(hit)showPhoto(hit.i);
+  if(!hit)return;
+  if(!active && album.length===1)setCompact(!compact);
+  else showPhoto(hit.i);
 });
 byId('mode').onclick=()=>setTree(!active);
 byId('again').onclick=()=>{setTree(true);targetZoom=zoom=1;play()};
