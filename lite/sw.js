@@ -1,11 +1,11 @@
 // Cache the self-contained page only. Uploaded photos stay in IndexedDB.
-const cacheName='tree-lite-v2';
+const cacheName='tree-lite-v3';
 const home=new URL('./',self.location.href).href;
 self.addEventListener('install',event=>{
   event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all([caches.delete('tree-lite-v1'),self.clients.claim()]));
+  event.waitUntil(Promise.all([caches.delete('tree-lite-v1'),caches.delete('tree-lite-v2'),self.clients.claim()]));
 });
 self.addEventListener('fetch',event=>{
   const request=event.request;

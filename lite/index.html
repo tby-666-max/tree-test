@@ -53,6 +53,16 @@ const canvas=document.getElementById('winter-stage'), ctx=canvas.getContext('2d'
 let w,h,start,frame;
 const subtitleStart=7.25,subtitleDuration=1.2;
 const clamp=x=>Math.max(0,Math.min(1,x));
+const lampGlows={};
+function lampGlow(rgb){
+  if(!lampGlows[rgb]){
+    const c=document.createElement('canvas');c.width=c.height=128;
+    const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);
+    gr.addColorStop(0,'rgba('+rgb+',.85)');gr.addColorStop(.35,'rgba('+rgb+',.32)');gr.addColorStop(1,'rgba('+rgb+',0)');
+    g.fillStyle=gr;g.fillRect(0,0,128,128);lampGlows[rgb]=c;
+  }
+  return lampGlows[rgb];
+}
 function resize(){
   w=canvas.clientWidth;h=canvas.clientHeight;
   const ratio=Math.min(devicePixelRatio||1,slow?1:1.5,Math.sqrt(900000/(w*h)));
@@ -331,10 +341,7 @@ return function renderBody(ctx,time,sceneTime){
     const p=rotated(lamp.x,lamp.y,lamp.z),pulse=.76+.24*Math.sin(time*lamp.speed+lamp.phase);
     ctx.globalAlpha=sm((time-lamp.birth)/.5)*pulse*(p.z<0?.25:1);
     const radius=lamp.r*(5.6+1.7*pulse);
-    const halo=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,radius);
-    const rgb=lamp.warm?'255,201,70':'255,223,113';
-    halo.addColorStop(0,'rgba('+rgb+',.85)');halo.addColorStop(.35,'rgba('+rgb+',.32)');halo.addColorStop(1,'rgba('+rgb+',0)');
-    ctx.fillStyle=halo;ctx.fillRect(p.x-radius,p.y-radius,2*radius,2*radius);
+    ctx.drawImage(lampGlow(lamp.warm?'255,201,70':'255,223,113'),p.x-radius,p.y-radius,2*radius,2*radius);
     ctx.fillStyle=lamp.warm?'#ffe184':'#fff0ac';ctx.beginPath();ctx.arc(p.x,p.y,lamp.r,0,TAU);ctx.fill();
   }
   ctx.restore();
@@ -476,7 +483,7 @@ function starlight(t,s){
     const glow=ctx.createLinearGradient(x,y,x+dx,y-dy);
     glow.addColorStop(0,'#f5f3ff');glow.addColorStop(.32,'#cfc6ff99');glow.addColorStop(1,'#c1bfff00');
     ctx.save();ctx.globalAlpha=Math.sin(Math.PI*age/1.65);ctx.strokeStyle=glow;ctx.lineWidth=Math.max(1.6,4.3*s);
-    ctx.shadowBlur=12;ctx.shadowColor='#d6d0ff';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y-dy);ctx.stroke();ctx.beginPath();ctx.fillStyle="#f5f4ff";ctx.arc(x,y,Math.max(2.2,4*s),0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.shadowBlur=slow?0:12;ctx.shadowColor='#d6d0ff';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx,y-dy);ctx.stroke();ctx.beginPath();ctx.fillStyle="#f5f4ff";ctx.arc(x,y,Math.max(2.2,4*s),0,Math.PI*2);ctx.fill();ctx.restore();
   }
 }
 const reflectedBase=document.createElement('canvas');reflectedBase.width=530;reflectedBase.height=112;
@@ -576,9 +583,9 @@ function drawNearSnow(layer,t,s){
  }
  layer.restore();
 }
-let lastFrame=-Infinity, frameCost=0;
+let lastFrame=-Infinity, frameCost=0, veryslow=false;
 function draw(now){
-  if(document.hidden || !viewer.hidden || now-lastFrame<(slow?49:32)){
+  if(document.hidden || !viewer.hidden || now-lastFrame<(veryslow?66:slow?49:32)){
     frame=requestAnimationFrame(draw);
     return;
   }
@@ -717,6 +724,7 @@ function draw(now){
   if(t>subtitleStart+subtitleDuration)drawAlbum(t,s,false);
   frameCost=.9*frameCost+.1*(performance.now()-began);
   if(!slow && frameCost>33){slow=true;settings.snow=180;resize()}
+  else if(slow && !veryslow && frameCost>45){veryslow=true}
   frame=requestAnimationFrame(draw);
 }
 function play(skip=false){cancelAnimationFrame(frame);treeYaw=0;setPitch(0);previousTick=performance.now();dragPointer=null;start=performance.now()-(skip?9000:0);draw(performance.now());}
