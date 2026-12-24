@@ -21,10 +21,13 @@ nav{position:fixed;z-index:4;bottom:calc(12px + env(safe-area-inset-bottom));lef
 #close{position:absolute;right:14px;top:calc(8px + env(safe-area-inset-top));font-size:22px}
 @media(max-width:370px){button{padding:0 9px}}
 @media(max-height:500px){#viewer img{max-height:60vh}}
+#bar{width:min(96vw,420px);gap:4px}
+#bar button{padding:0 3px;flex:1}
+#bar button:disabled{opacity:.55}
 </style></head><body>
 <canvas id="winter-stage" aria-label="旋转圣诞树"></canvas>
 <button id="entry"><span>进入圣诞树</span></button>
-<nav id="bar"><button id="again">重播</button><button id="mode">散开</button><button id="photos">看照片</button><button id="music">音乐</button></nav>
+<nav id="bar"><button id="again">重播</button><button id="mode">散开</button><button id="photos">看照片</button><button id="add" disabled>加照片</button><input hidden id="files" type="file" accept="image/*" multiple><button id="music">音乐</button></nav>
 <div id="viewer" role="dialog" aria-label="圣诞相册" hidden>
 <img id="large" alt=""><button id="close" aria-label="关闭">×</button>
 <nav><button id="prev">上一张</button><span id="counter"></span><button id="next">下一张</button></nav></div>
@@ -542,7 +545,7 @@ function draw(now){
   }
   front.style.opacity=reveal;
 
-  if(!active){drawAlbum(t,s,true);drawNearSnow(ctx,t,s);frame=requestAnimationFrame(draw);return}
+  if(!active){scatterLights(t);drawAlbum(t,s,true);drawNearSnow(ctx,t,s);frame=requestAnimationFrame(draw);return}
   ctx.save();ctx.translate(left,top);ctx.scale(s,s);
   ctx.save();ctx.translate(583,965);ctx.scale(1,.23);
   const ground=ctx.createRadialGradient(0,0,0,0,0,440);ground.addColorStop(0,'#c9e4ff99');ground.addColorStop(.55,'#91b5dc33');ground.addColorStop(1,'#709ac100');ctx.fillStyle=ground;ctx.fillRect(-440,-440,880,880);ctx.restore();
@@ -720,6 +723,7 @@ function showPhoto(index){
   current=(index+album.length)%album.length;
   byId('large').src=album[current].data;
   byId('large').alt=album[current].name;
+  byId('prev').hidden=byId('next').hidden=album.length===1;
   byId('counter').textContent=(current+1)+' / '+album.length;
   viewer.hidden=false;
   byId('bar').hidden=true;
@@ -728,44 +732,158 @@ function dismiss(){
   viewer.hidden=true;
   byId('bar').hidden=false;
 }
+const order=new Intl.Collator('zh-CN',{numeric:true});
+const storage=new Promise(resolve=>{
+  const request=indexedDB.open('GrandTreeDB_v17_Clean',1);
+  request.onupgradeneeded=()=>{
+    const db=request.result;
+    db.createObjectStore('photos',{keyPath:'id'});
+    db.createObjectStore('music',{keyPath:'id'});
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=request.onblocked=()=>resolve(null);
+}).catch(()=>null);
+
+async function localPhotos(record){
+  const db=await storage;
+  if(!db)throw Error('Storage unavailable');
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('photos',record?'readwrite':'readonly');
+    const store=tx.objectStore('photos');
+    const request=record?store.add(record):store.getAll();
+    tx.oncomplete=()=>resolve(request.result);
+    tx.onabort=()=>reject(tx.error);
+  });
+}
+async function preparePhoto(record,file){
+  const image=new Image();
+  image.src=file?URL.createObjectURL(file):record.data;
+  try{
+    await image.decode();
+    const tile=document.createElement('canvas');
+    function resizeImage(limit){
+      const scale=Math.min(1,limit/Math.max(image.width,image.height));
+      tile.width=Math.max(1,Math.round(image.width*scale));
+      tile.height=Math.max(1,Math.round(image.height*scale));
+      tile.getContext('2d').drawImage(image,0,0,tile.width,tile.height);
+    }
+    if(file){
+      resizeImage(1280);
+      record.data=tile.toDataURL('image/jpeg',.86);
+    }
+    resizeImage(record.id?256:720);
+    album.push({...record,tile});
+  }finally{
+    if(file)URL.revokeObjectURL(image.src);
+  }
+}
+function sortAlbum(){
+  const selected=album[current];
+  album.sort((a,b)=>order.compare(a.name||a.id,b.name||b.id));
+  current=album.indexOf(selected);
+  hits.length=0;
+}
 function loadAlbum(){
   const script=document.createElement('script');
-  script.src='../album.js';
+  script.src='../album.js?v=christmas-one';
   script.onerror=()=>{
     byId('photos').textContent='重试相册';
     byId('photos').onclick=loadAlbum;
   };
   byId('photos').textContent='加载中';
   byId('photos').onclick=()=>{pending=true};
-  script.onload=()=>{
-    const order=new Intl.Collator('zh-CN',{numeric:true});
-    album.push(...window.treeAlbum.sort((a,b)=>order.compare(a.name,b.name)));
+  script.onload=async()=>{
+    await preparePhoto(window.treeAlbum[0]);
     byId('photos').textContent='看照片';
     byId('photos').onclick=()=>showPhoto(current+1);
     if(pending)showPhoto(0);
-    function thumbnail(i){
-      if(i>=album.length)return;
-      const image=new Image();
-      image.decoding='async';
-      image.onload=()=>{
-        const scale=144/Math.max(image.width,image.height);
-        const tile=document.createElement('canvas');
-        tile.width=Math.round(image.width*scale);
-        tile.height=Math.round(image.height*scale);
-        tile.getContext('2d').drawImage(image,0,0,tile.width,tile.height);
-        album[i].tile=tile;
-        setTimeout(()=>thumbnail(i+1),40);
-      };
-      image.onerror=()=>thumbnail(i+1);
-      image.src=album[i].data;
-    }
-    thumbnail(0);
+    const saved=await localPhotos().catch(()=>[]);
+    for(const record of saved)await preparePhoto(record).catch(()=>{});
+    sortAlbum();
+    if(!viewer.hidden)showPhoto(current);
+    byId('add').disabled=false;
   };
   document.head.append(script);
 }
+byId('add').onclick=()=>byId('files').click();
+byId('files').onchange=async event=>{
+  const files=Array.from(event.target.files);
+  event.target.value='';
+  byId('add').disabled=true;
+  let failed=0,temporary=false;
+  for(const file of files){
+    const record={name:file.name,id:Date.now()+'-'+Math.random()};
+    try{await preparePhoto(record,file)}catch{failed++;continue}
+    try{await localPhotos(record)}catch{temporary=true}
+  }
+  sortAlbum();
+  byId('add').disabled=false;
+  if(!viewer.hidden)showPhoto(current);
+  if(files.length>failed)setTree(false);
+  if(failed||temporary)alert((failed?failed+' 张照片无法读取。':'')+(temporary?'存储空间不足或不可用，部分照片仅本次可见。':''));
+};
+
+const colors=['#98dfff','#c2a4ff','#ffe2a0','#eefaff'];
+const glows=colors.map(color=>{
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=48;
+  const brush=tile.getContext('2d');
+  const glow=brush.createRadialGradient(24,24,0,24,24,24);
+  glow.addColorStop(0,'white');
+  glow.addColorStop(.1,color);
+  glow.addColorStop(.29,color+'65');
+  glow.addColorStop(1,color+'00');
+  brush.fillStyle=glow;
+  brush.fillRect(0,0,48,48);
+  return tile;
+});
+const charms=Object.values(accentTiles);
+const dust=Array.from({length:slow?390:760},(_,i)=>({
+  angle:Math.random()*Math.PI*2, radius:.24+.48*Math.random(),
+  phase:Math.random()*6.28,depth:Math.random(),height:Math.random(),
+  color:i%4,kind:i%43===0?'charm':i%13===0?'star':'light'
+}));
+let burstAt=0;
+function scatterLights(t){
+  const elapsed=(performance.now()-burstAt)/1000;
+  const cx=w/2,cy=(h-64)/2;
+  const unit=Math.min(w,h,640);
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(const p of dust){
+    const progress=1-(1-clamp((elapsed-p.depth*.2)/1.15))**3;
+    const angle=p.angle+t*(.045+.085*p.depth)+.6*(1-progress);
+    const radius=p.radius+.038*Math.sin(3*angle+t*.6+p.phase);
+    const x=cx+Math.cos(angle)*w*radius*progress+(1-progress)*unit*p.height*.36*Math.cos(p.phase);
+    const y=cy+Math.sin(angle)*(h-64)*radius*progress+(1-progress)*(p.height-.5)*unit*.77;
+    const pulse=.68+.32*Math.sin(t*1.6+p.phase);
+    const size=(5+16*p.depth*p.depth)*pulse;
+    ctx.globalAlpha=.38+.54*pulse;
+    if(p.kind==='charm'){
+      const edge=unit*(.043+.033*p.depth);
+      ctx.save();
+      ctx.globalCompositeOperation='source-over';
+      ctx.translate(x,y);
+      ctx.rotate(.45*Math.sin(p.phase+t));
+      ctx.drawImage(charms[Math.floor(p.phase*3)%charms.length],-edge/2,-edge/2,edge,edge);
+      ctx.restore();
+    }else{
+      ctx.drawImage(glows[p.color],x-size/2,y-size/2,size,size);
+      if(p.kind==='star'){
+        ctx.fillStyle=colors[p.color];
+        ctx.fillRect(x-size*.38,y-.5,size*.76,1);
+        ctx.fillRect(x-.5,y-size*.56,1,size*1.12);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function drawAlbum(t,s,spread){
   hits.length=0;
-  const cols=w>h?5:3,rows=Math.ceil(album.length/cols);
+  const single=album.length===1;
+  const cols=Math.max(1,Math.min(album.length,Math.round(Math.sqrt(album.length*w/Math.max(1,h-94)))));
+  const rows=Math.ceil(album.length/cols);
   const cellW=Math.min(w*.94/cols,180),cellH=Math.min((h-94)/rows,155);
   ctx.save();
   ctx.globalAlpha=spread?1:clamp((t-subtitleStart-subtitleDuration)/.85);
@@ -774,27 +892,31 @@ function drawAlbum(t,s,spread){
     if(!tile)continue;
     let x,y,size;
     if(spread){
-      x=w/2+(i%cols-(cols-1)/2)*cellW;
+      const rowCount=Math.min(cols,album.length-Math.floor(i/cols)*cols);
+      x=w/2+(i%cols-(rowCount-1)/2)*cellW;
       y=(h-64)/2+(Math.floor(i/cols)-(rows-1)/2)*cellH+3*Math.sin(t+i);
-      size=Math.min(cellW,cellH)*.85;
+      size=single?Math.min(w*.69,(h-94)*.72,460):Math.min(cellW,cellH)*.85;
+      size*=.18+.82*(1-(1-clamp((performance.now()-burstAt)/820))**3);
     }else{
-      const depth=.21+.74*i/Math.max(1,album.length-1);
+      const depth=single?.54:.21+.74*i/Math.max(1,album.length-1);
       const angle=i*2.4+treeYaw;
-      if(Math.sin(angle)<-.12)continue;
+      if(!single && Math.sin(angle)<-.12)continue;
       x=w/2+Math.cos(angle)*depth*345*s*zoom;
       y=(h-1478*s)/2+(126+zoomCenterY+(160+depth*765-zoomCenterY)*zoom)*s;
-      size=64*s*zoom;
+      size=(single?118:64)*s*zoom;
     }
     const scale=size/Math.max(tile.width,tile.height);
     const width=tile.width*scale,height=tile.height*scale;
     ctx.fillStyle='#fff2cf';
-    ctx.fillRect(x-width/2-1.5,y-height/2-1.5,width+3,height+3);
+    const border=spread&&single?5:1.5;
+    ctx.fillRect(x-width/2-border,y-height/2-border,width+2*border,height+2*border);
     ctx.drawImage(tile,x-width/2,y-height/2,width,height);
     hits.push({x,y,width,height,i});
   }
   ctx.restore();
 }
 function setTree(tree){
+  if(!tree && active)burstAt=performance.now();
   active=tree;
   front.hidden=!tree;
   hits.length=0;
