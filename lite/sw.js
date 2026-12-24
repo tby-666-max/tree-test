@@ -1,38 +1,31 @@
-// Only cache the public light edition. Private uploads stay in IndexedDB.
-const cacheName='tree-lite-v1';
+// Cache the self-contained page only. Uploaded photos stay in IndexedDB.
+const cacheName='tree-lite-v2';
 const home=new URL('./',self.location.href).href;
-const cover=new URL('christmas.webp',home).href;
 self.addEventListener('install',event=>{
-  event.waitUntil((async()=>{
-    const cache=await caches.open(cacheName);
-    await cache.add(home);
-    await cache.add(cover).catch(()=>{});
-    await self.skipWaiting();
-  })());
+  event.waitUntil(self.skipWaiting());
 });
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('activate',event=>{
+  event.waitUntil(Promise.all([caches.delete('tree-lite-v1'),self.clients.claim()]));
+});
 self.addEventListener('fetch',event=>{
   const request=event.request;
-  if(request.method!=='GET')return;
   const url=new URL(request.url);
-  const page=request.mode==='navigate' && [home,home+'index.html'].includes(url.origin+url.pathname);
-  if(!page && url.href!==cover)return;
-  const key=page?home:cover;
+  if(request.mode!=='navigate'||![home,home+'index.html'].includes(url.origin+url.pathname))return;
   const cache=caches.open(cacheName);
-  const cached=cache.then(store=>store.match(key)).catch(()=>null);
-  const refresh=(async()=>{
-    const response=await fetch(request);
+  const cached=cache.then(store=>store.match(home)).catch(()=>null);
+  let save;
+  const network=fetch(request).then(response=>{
     if(response.ok && !response.redirected){
       const copy=response.clone();
-      await cache.then(store=>store.put(key,copy)).catch(()=>{});
+      save=cache.then(store=>store.put(home,copy)).catch(()=>{});
     }
     return response;
-  })();
-  event.waitUntil(refresh.then(()=>{},()=>{}));
+  });
+  event.waitUntil(network.then(()=>save,()=>{}));
   event.respondWith((async()=>{
     const prior=await cached;
-    if(!prior)return refresh;
-    if(request.cache==='reload')return refresh.catch(()=>prior);
+    if(!prior)return network;
+    if(request.cache==='reload'||url.search)return network.catch(()=>prior);
     return prior;
   })());
 });
